@@ -37,6 +37,11 @@ spring:
           predicates:
             - Path=/commands/orders/**, /queries/orders/**
 
+        - id: analytics-service
+          uri: lb://analytics-service
+          predicates:
+            - Path=/analytics/**
+
 eureka:
   client:
     service-url:
