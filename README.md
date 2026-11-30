@@ -159,12 +159,39 @@ classDiagram
 
 ```text
 .
-├── docker-compose.yml          # Déploiement des services middleware (Axon Server, Kafka, Zookeeper, MySQL)
-├── discovery-service/          # Micro-service Eureka Discovery Server
-├── gateway-service/            # Micro-service Spring Cloud Gateway
-├── customer-service/           # Micro-service Customer (CQRS / Axon / MySQL)
-├── inventory-service/          # Micro-service Inventory (CQRS / Axon / MySQL)
-├── order-service/              # Micro-service Order (CQRS / Axon / Kafka / MySQL)
-├── analytics-service/          # Micro-service Kafka Streams Analytics
-└── frontend/                   # Application Frontend
+├── docker-compose.yml          # Déploiement complet des 11 conteneurs (Middleware & Micro-services)
+├── discovery-service/          # Micro-service Eureka Discovery Server (Port 8761)
+├── gateway-service/            # Micro-service Spring Cloud Gateway avec Sécurité OAuth2/JWT (Port 8888)
+├── customer-service/           # Micro-service Customer (CQRS / Axon / MySQL) (Port 8081)
+├── inventory-service/          # Micro-service Inventory (CQRS / Axon / MySQL) (Port 8082)
+├── order-service/              # Micro-service Order (CQRS / Axon / Kafka / MySQL) (Port 8083)
+├── analytics-service/          # Micro-service Kafka Streams Analytics (Fenetre 5s) (Port 8084)
+└── frontend/                   # Application Frontend React & Dashboard Temps Réel (Port 3000)
 ```
+
+---
+
+## 4. Guide de Démarrage et Déploiement
+
+### Prérequis
+- Docker et Docker Compose
+- Java JDK 17 & Maven (pour exécution locale)
+- Node.js (pour frontend local)
+
+### Démarrage global avec Docker Compose
+Pour lancer l'ensemble de l'écosystème distribué (Axon Server, Kafka, Zookeeper, MySQL, Keycloak, micro-services et frontend) :
+
+```bash
+docker-compose up --build
+```
+
+### Accès aux Services et Interfaces :
+| Service | URL / Port | Description |
+| :--- | :--- | :--- |
+| **Frontend Web** | `http://localhost:3000` | Interface utilisateur React (Clients, Produits, Commandes, Analytics) |
+| **Spring Cloud Gateway** | `http://localhost:8888` | Point d'entrée unique de l'API REST |
+| **Eureka Discovery Server** | `http://localhost:8761` | Tableau de bord de découverte des micro-services |
+| **Axon Server Dashboard** | `http://localhost:8024` | Tableau de bord Axon (Event Store, Commands, Queries) |
+| **Keycloak Admin Console** | `http://localhost:8080` | Authentification OAuth2 / OIDC (`admin` / `admin`) |
+| **Analytics SSE Stream** | `http://localhost:8888/analytics/stream` | Flux temps réel Kafka Streams (Server-Sent Events) |
+

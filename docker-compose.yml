@@ -2,13 +2,13 @@ version: '3.8'
 
 services:
   # ==========================================
-  # AXON SERVER (Event Store & Message Routing)
+  # 1. AXON SERVER (Event Store & Message Routing)
   # ==========================================
   axon-server:
     image: axoniq/axonserver:latest
     container_name: axon-server
     ports:
-      - "8024:8024" # HTTP Web Dashboard & REST API
+      - "8024:8024" # Dashboard HTTP
       - "8124:8124" # gRPC Communication
     environment:
       - AXONIQ_AXONSERVER_NAME=axon-server
@@ -18,7 +18,7 @@ services:
       - microservices-net
 
   # ==========================================
-  # ZOOKEEPER & KAFKA BROKER
+  # 2. ZOOKEEPER & APACHE KAFKA BROKER
   # ==========================================
   zookeeper:
     image: confluentinc/cp-zookeeper:7.4.0
@@ -50,7 +50,7 @@ services:
       - microservices-net
 
   # ==========================================
-  # MYSQL DATABASE
+  # 3. BASE DE DONNÉES MYSQL
   # ==========================================
   mysql:
     image: mysql:8.0
@@ -60,6 +60,137 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: ecommerce_db
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 4. SÉCURITÉ AUTHENTIFICATION KEYCLOAK (OIDC/OAuth2)
+  # ==========================================
+  keycloak:
+    image: quay.io/keycloak/keycloak:22.0.5
+    container_name: keycloak
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 5. DISCOVERY SERVICE (Netflix Eureka)
+  # ==========================================
+  discovery-service:
+    build: ./discovery-service
+    container_name: discovery-service
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 6. API GATEWAY (Spring Cloud Gateway)
+  # ==========================================
+  gateway-service:
+    build: ./gateway-service
+    container_name: gateway-service
+    depends_on:
+      - discovery-service
+      - keycloak
+    ports:
+      - "8888:8888"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 7. MICRO-SERVICE CUSTOMER
+  # ==========================================
+  customer-service:
+    build: ./customer-service
+    container_name: customer-service
+    depends_on:
+      - axon-server
+      - mysql
+      - discovery-service
+    ports:
+      - "8081:8081"
+    environment:
+      - AXON_AXONSERVER_SERVERS=axon-server:8124
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/ecommerce_db?createDatabaseIfNotExist=true&useSSL=false
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 8. MICRO-SERVICE INVENTORY
+  # ==========================================
+  inventory-service:
+    build: ./inventory-service
+    container_name: inventory-service
+    depends_on:
+      - axon-server
+      - mysql
+      - discovery-service
+    ports:
+      - "8082:8082"
+    environment:
+      - AXON_AXONSERVER_SERVERS=axon-server:8124
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/ecommerce_db?createDatabaseIfNotExist=true&useSSL=false
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 9. MICRO-SERVICE ORDER
+  # ==========================================
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    depends_on:
+      - axon-server
+      - kafka
+      - mysql
+      - discovery-service
+    ports:
+      - "8083:8083"
+    environment:
+      - AXON_AXONSERVER_SERVERS=axon-server:8124
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/ecommerce_db?createDatabaseIfNotExist=true&useSSL=false
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 10. MICRO-SERVICE REAL-TIME ANALYTICS (Kafka Streams)
+  # ==========================================
+  analytics-service:
+    build: ./analytics-service
+    container_name: analytics-service
+    depends_on:
+      - kafka
+      - discovery-service
+    ports:
+      - "8084:8084"
+    environment:
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-service:8761/eureka/
+    networks:
+      - microservices-net
+
+  # ==========================================
+  # 11. APPLICATION FRONTEND (React / Nginx)
+  # ==========================================
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    depends_on:
+      - gateway-service
+    ports:
+      - "3000:80"
     networks:
       - microservices-net
 
