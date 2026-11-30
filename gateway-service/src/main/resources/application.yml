@@ -1,0 +1,47 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+      routes:
+        - id: customer-service
+          uri: lb://customer-service
+          predicates:
+            - Path=/commands/customers/**, /queries/customers/**
+
+        - id: inventory-service
+          uri: lb://inventory-service
+          predicates:
+            - Path=/commands/products/**, /queries/products/**, /commands/categories/**, /queries/categories/**
+
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/commands/orders/**, /queries/orders/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
